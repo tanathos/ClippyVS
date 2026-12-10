@@ -1,12 +1,7 @@
-﻿using Microsoft.VisualStudio;
-using Microsoft.VisualStudio.Settings;
+using Community.VisualStudio.Toolkit;
+using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
-using Microsoft.VisualStudio.Shell.Settings;
 using System;
-using System.ComponentModel.Design;
-using System.Diagnostics;
-using System.Globalization;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
@@ -17,90 +12,73 @@ namespace Recoding.ClippyVSPackage
     [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
     [InstalledProductRegistration("#110", "#112", "0.4", IconResourceID = 400)]
     [ProvideMenuResource("Menus.ctmenu", 1)]
-    [ProvideService(typeof(OleMenuCommandService))]
     [ProvideAutoLoad(VSConstants.UICONTEXT.NoSolution_string, PackageAutoLoadFlags.BackgroundLoad)]
     [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExists_string, PackageAutoLoadFlags.BackgroundLoad)]
-    [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionHasMultipleProjects_string, PackageAutoLoadFlags.BackgroundLoad)]
-    [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionHasSingleProject_string, PackageAutoLoadFlags.BackgroundLoad)]
-
-    [Guid(Constants.guidClippyVSPkgString)]
-    [ProvideOptionPageAttribute(typeof(OptionsPage), "Clippy VS", "General", 0, 0, supportsAutomation: true)]
-    public sealed class ClippyVisualStudioPackage : AsyncPackage
+    [ProvideOptionPage(typeof(OptionsProvider.GeneralOptionsPage), "Clippy VS", "General", 0, 0, true, SupportsProfiles = true)]
+    [Guid(PackageGuids.ClippyVSPackageString)]
+    public sealed class ClippyVisualStudioPackage : ToolkitPackage
     {
         /// <summary>
-        /// Default ctor
+        /// The loaded package, for the commands
         /// </summary>
-        public ClippyVisualStudioPackage()
-        {
-            Debug.WriteLine(string.Format(CultureInfo.CurrentCulture, "Entering constructor for: {0}", this.ToString()));
-        }
-
-        #region Package Members
+        internal static ClippyVisualStudioPackage Instance { get; private set; }
 
         /// <summary>
-        /// Initialization of the package; this method is called right after the package is sited, so this is the place
-        /// where you can put all the initialization code that rely on services provided by VisualStudio.
+        /// The one and only Clippy window, created on first use
         /// </summary>
+        private SpriteContainer _container;
+
         protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
         {
-            try
-            {
-                Debug.WriteLine(string.Format(CultureInfo.CurrentCulture, "Entering Initialize() of: {0}", this.ToString()));
-                base.Initialize();
+            // The package is loaded on a background thread: everything below touches the UI
+            await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
 
-                OleMenuCommandService mcs = await GetServiceAsync(typeof(IMenuCommandService)) as OleMenuCommandService;
+            Instance = this;
 
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(this.DisposalToken);
-                Application.Current.MainWindow.ContentRendered += MainWindow_ContentRendered;
+            LegacySettings.Migrate();
 
-                // Add our command handlers for menu (commands must exist in the .vsct file)
+            await this.RegisterCommandsAsync();
 
-                if (null != mcs)
-                {
-                    // Create the command for the menu item.
-                    CommandID menuCommandID = new CommandID(Constants.guidClippyVSCmdSet, (int)PkgCmdIDList.cmdShowClippy);
-                    MenuCommand menuItem = new MenuCommand(MenuItemCallback, menuCommandID);
-                    mcs.AddCommand(menuItem);
-                }
-                
-            }
-            catch (Exception e)
-            {
-                MessageBox.Show("Exception !" + e.Message);
-            }
+            if (GeneralOptions.Instance.ShowAtStartup)
+                ShowClippyWhenMainWindowIsVisible();
         }
-
-        async void MainWindow_ContentRendered(object sender, EventArgs e)
-        {
-            var token = new CancellationToken();
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(token);
-            var shellSettingsManager = new ShellSettingsManager(ServiceProvider.GlobalProvider);
-            var writableSettingsStore = shellSettingsManager.GetWritableSettingsStore(SettingsScope.UserSettings);
-
-            IClippyVSSettings settings = new ClippyVSSettings(writableSettingsStore);
-            SpriteContainer container = new SpriteContainer(this);
-
-            if (settings.ShowAtStartup)
-                container.Show();
-
-        }
-
-        #endregion
 
         /// <summary>
-        /// This function is the callback used to execute a command when the a menu item is clicked.
-        /// See the Initialize method to see how the menu item is associated to this function using
-        /// the OleMenuCommandService service and the MenuCommand class.
+        /// Clippy is owned by the main window, and WPF only accepts an owner that has already been shown.
+        /// The package can be loaded while the start window is still up, so wait for the main window if needed.
         /// </summary>
-        private void MenuItemCallback(object sender, EventArgs e)
+        private void ShowClippyWhenMainWindowIsVisible()
         {
-            if (!Application.Current.Windows.OfType<SpriteContainer>().Any())
+            ThreadHelper.ThrowIfNotOnUIThread();
+
+            Window mainWindow = Application.Current.MainWindow;
+
+            if (mainWindow.IsVisible)
             {
-                SpriteContainer container = new SpriteContainer(this);
+                ShowClippy();
+                return;
             }
 
-            Application.Current.Windows.OfType<SpriteContainer>().First().Show();
+            mainWindow.IsVisibleChanged += MainWindow_IsVisibleChanged;
 
+            void MainWindow_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+            {
+                if (!mainWindow.IsVisible)
+                    return;
+
+                mainWindow.IsVisibleChanged -= MainWindow_IsVisibleChanged;
+                ShowClippy();
+            }
+        }
+
+        internal void ShowClippy()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+
+            if (_container == null)
+                _container = new SpriteContainer();
+
+            _container.Show();
         }
     }
 }

@@ -1,14 +1,10 @@
-﻿using EnvDTE;
-using EnvDTE80;
-using Microsoft.VisualStudio.Settings;
+
+using Community.VisualStudio.Toolkit;
 using Microsoft.VisualStudio.Shell;
-using Microsoft.VisualStudio.Shell.Interop;
-using Microsoft.VisualStudio.Shell.Settings;
 using Recoding.ClippyVSPackage.Configurations;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -26,58 +22,40 @@ namespace Recoding.ClippyVSPackage
         /// </summary>
         private Clippy _clippy { get; set; }
 
-        /// <summary>
-        /// This VSIX package
-        /// </summary>
-        private AsyncPackage _package;
-
-        /// <summary>
-        /// The settings store of this package, to save preferences about the extension
-        /// </summary>
-        private WritableSettingsStore _userSettingsStore;
+        private Balloon _balloon = null;
 
         private double RelativeLeft { get; set; }
 
         private double RelativeTop { get; set; }
 
-        private Events events;
-        private DocumentEvents docEvents;
-        private BuildEvents buildEvents;
-        private ProjectItemsEvents projectItemsEvents;
-        private ProjectItemsEvents csharpProjectItemsEvents;
+        private Sentences _sentences;
+
+        /// <summary>
+        /// Writes the position to the settings once Clippy stops moving, not on every pixel of a drag
+        /// </summary>
+        private readonly DispatcherTimer _storePositionTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
 
         /// <summary>
         /// Default ctor
         /// </summary>
-        /// <param name="package"></param>
-        public SpriteContainer(AsyncPackage package)
+        public SpriteContainer()
         {
-            _package = package;
-
             ThreadHelper.ThrowIfNotOnUIThread();
-            var settingsManager = new ShellSettingsManager(ServiceProvider.GlobalProvider);
-            _userSettingsStore = settingsManager.GetWritableSettingsStore(SettingsScope.UserSettings);
 
             InitializeComponent();
 
             this.Owner = Application.Current.MainWindow;
             this.Topmost = false;
 
+            _storePositionTimer.Tick += (s, e) =>
+            {
+                _storePositionTimer.Stop();
+                storeRelativeSpritePosition(RelativeTop, RelativeLeft);
+            };
+
             #region Register event handlers
-            if (package == null)
-                throw new ArgumentException("Package was null");
 
-            IVsActivityLog activityLog = package.GetServiceAsync(typeof(SVsActivityLog))
-                .ConfigureAwait(true).GetAwaiter().GetResult() as IVsActivityLog;
-            //if (activityLog == null) return;
-            //System.Windows.Forms.MessageBox.Show("Found the activity log service.");
-            ThreadHelper.ThrowIfNotOnUIThread();
-            DTE dte = (DTE)package.GetServiceAsync(typeof(DTE)).ConfigureAwait(true).GetAwaiter().GetResult();
-            events = dte.Events;
-            docEvents = dte.Events.DocumentEvents;
-            buildEvents = dte.Events.BuildEvents;
-
-            RegisterToDTEEvents();
+            RegisterToIdeEvents();
 
             Owner.LocationChanged += Owner_LocationChanged;
             Owner.StateChanged += Owner_StateOrSizeChanged;
@@ -95,18 +73,11 @@ namespace Recoding.ClippyVSPackage
             double relativeTop = 0;
             double relativeLeft = 0;
 
-            try
-            {
-                if (_userSettingsStore.PropertyExists(Constants.SettingsCollectionPath, nameof(RelativeTop)))
-                    storedRelativeTop = double.Parse(_userSettingsStore.GetString(Constants.SettingsCollectionPath, nameof(RelativeTop)), CultureInfo.InvariantCulture);
+            if (!double.IsNaN(PositionOptions.Instance.RelativeTop))
+                storedRelativeTop = PositionOptions.Instance.RelativeTop;
 
-                if (_userSettingsStore.PropertyExists(Constants.SettingsCollectionPath, nameof(RelativeLeft)))
-                    storedRelativeLeft = Double.Parse(_userSettingsStore.GetString(Constants.SettingsCollectionPath, nameof(RelativeLeft)), CultureInfo.InvariantCulture);
-            }
-            catch (Exception e)
-            {
-                Debug.Fail(e.Message);
-            }
+            if (!double.IsNaN(PositionOptions.Instance.RelativeLeft))
+                storedRelativeLeft = PositionOptions.Instance.RelativeLeft;
 
             if (!storedRelativeTop.HasValue || !storedRelativeLeft.HasValue)
             {
@@ -161,88 +132,45 @@ namespace Recoding.ClippyVSPackage
             _clippy = new Clippy((Canvas)FindName("ClippyCanvas"));
             _clippy.StartAnimation(ClippyAnimation.Idle1_1);
 
-        }
-
-        private void RegisterToDTEEvents()
-        {
-            docEvents.DocumentOpening += DocumentEvents_DocumentOpening;
-            docEvents.DocumentSaved += DocumentEvents_DocumentSaved;
-            docEvents.DocumentClosing += DocEvents_DocumentClosing;
-
-            buildEvents.OnBuildBegin += BuildEvents_OnBuildBegin;
-            buildEvents.OnBuildDone += BuildEvents_OnBuildDone;
-
-            ThreadHelper.ThrowIfNotOnUIThread();
-
-            DTE dte = _package.GetServiceAsync(typeof(DTE)).ConfigureAwait(true).GetAwaiter().GetResult() as EnvDTE.DTE;
-
-
-            Events2 events2 = dte.Events as Events2;
-            if (events2 != null)
+            // Initialize balloon window
+            if (_balloon == null)
             {
-                this.projectItemsEvents = events2.ProjectItemsEvents;
-                this.projectItemsEvents.ItemAdded += ProjectItemsEvents_ItemAdded;
-                this.projectItemsEvents.ItemRemoved += ProjectItemsEvents_ItemRemoved;
-                this.projectItemsEvents.ItemRenamed += ProjectItemsEvents_ItemRenamed;
+                _balloon = new Balloon();
             }
 
-            this.csharpProjectItemsEvents = dte.Events.GetObject("CSharpProjectItemsEvents") as EnvDTE.ProjectItemsEvents;
-            if (this.csharpProjectItemsEvents != null)
+            _sentences = new Sentences(_clippy, _balloon, this);
+        }
+
+        /// <summary>
+        /// Clippy reacts to what happens in the IDE
+        /// </summary>
+        private void RegisterToIdeEvents()
+        {
+            VS.Events.DocumentEvents.Opened += path => Animate(ClippyAnimation.LookUp, false, () => _sentences.OnFileOpened(path));
+            VS.Events.DocumentEvents.Saved += _ => Animate(ClippyAnimation.Save);
+            VS.Events.DocumentEvents.Closed += _ => Animate(ClippyAnimation.GestureDown);
+
+            VS.Events.BuildEvents.SolutionBuildStarted += (s, e) => Animate(ClippyAnimation.Processing); // GetTechy
+            VS.Events.BuildEvents.SolutionBuildDone += _ => Animate(ClippyAnimation.Congratulate);
+
+            VS.Events.ProjectItemsEvents.AfterAddProjectItems += _ => Animate(ClippyAnimation.Congratulate);
+            VS.Events.ProjectItemsEvents.AfterRemoveProjectItems += _ => Animate(ClippyAnimation.EmptyTrash);
+            VS.Events.ProjectItemsEvents.AfterRenameProjectItems += _ => Animate(ClippyAnimation.Writing);
+        }
+
+        /// <summary>
+        /// IDE events can arrive on any thread, the animation lives on the UI one
+        /// </summary>
+        private void Animate(ClippyAnimation animation, bool restartIdle = true, Action then = null)
+        {
+            ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
-                this.csharpProjectItemsEvents.ItemAdded += ProjectItemsEvents_ItemAdded;
-                this.csharpProjectItemsEvents.ItemRemoved += ProjectItemsEvents_ItemRemoved;
-                this.csharpProjectItemsEvents.ItemRenamed += ProjectItemsEvents_ItemRenamed;
-            }
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+
+                _clippy.StartAnimation(animation, restartIdle);
+                then?.Invoke();
+            }).FileAndForget("ClippyVS/Animate");
         }
-
-        #region -- IDE Event Handlers --
-
-        private void ProjectItemsEvents_ItemRenamed(EnvDTE.ProjectItem ProjectItem, string OldName)
-        {
-            _clippy.StartAnimation(ClippyAnimation.Writing, true);
-        }
-
-        private void ProjectItemsEvents_ItemRemoved(EnvDTE.ProjectItem ProjectItem)
-        {
-            _clippy.StartAnimation(ClippyAnimation.EmptyTrash, true);
-        }
-
-        private void ProjectItemsEvents_ItemAdded(EnvDTE.ProjectItem ProjectItem)
-        {
-            _clippy.StartAnimation(ClippyAnimation.Congratulate, true);
-        }
-
-        private void FindEventsClass_FindDone(EnvDTE.vsFindResult Result, bool Cancelled)
-        {
-            _clippy.StartAnimation(ClippyAnimation.Searching, true);
-        }
-
-        private void BuildEvents_OnBuildDone(EnvDTE.vsBuildScope Scope, EnvDTE.vsBuildAction Action)
-        {
-            _clippy.StartAnimation(ClippyAnimation.Congratulate, true);
-        }
-
-        private void DocEvents_DocumentClosing(EnvDTE.Document Document)
-        {
-            _clippy.StartAnimation(ClippyAnimation.GestureDown, true);
-        }
-
-        private void BuildEvents_OnBuildBegin(EnvDTE.vsBuildScope Scope, EnvDTE.vsBuildAction Action)
-        {
-            _clippy.StartAnimation(ClippyAnimation.Processing, true); // GetTechy
-        }
-
-        private void DocumentEvents_DocumentSaved(EnvDTE.Document Document)
-        {
-            _clippy.StartAnimation(ClippyAnimation.Save, true);
-        }
-
-        private void DocumentEvents_DocumentOpening(string DocumentPath, bool ReadOnly)
-        {
-            _clippy.StartAnimation(ClippyAnimation.LookUp);
-        }
-
-        #endregion
 
         #region -- Owner Event Handlers --
 
@@ -293,28 +221,19 @@ namespace Recoding.ClippyVSPackage
             cm.IsOpen = true;
         }
 
-        private async void cmdClose_Click(object sender, RoutedEventArgs e)
+        private void cmdClose_Click(object sender, RoutedEventArgs e)
         {
-            var window = this;
-
             _clippy.StartAnimation(ClippyAnimation.GoodBye, true);
-            // refactor this be handled by end event.
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
 
-            BackgroundWorker bgWorker = new BackgroundWorker();
-            bgWorker.DoWork += (a, r) =>
+            ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
-                while (_clippy.IsAnimating) { }
+                // TODO: refactor this to be handled by an "animation ended" event.
+                while (_clippy.IsAnimating)
+                    await System.Threading.Tasks.Task.Delay(50);
 
-                this.Dispatcher.Invoke(new Action(() =>
-                {
-                    window.Owner.Focus();
-                    window.Close();
-
-                }), DispatcherPriority.Render);
-
-            };
-            bgWorker.RunWorkerAsync();
+                Owner.Focus();
+                Close();
+            }).FileAndForget("ClippyVS/Close");
         }
 
         private void cmdRandom_Click(object sender, RoutedEventArgs e)
@@ -350,6 +269,9 @@ namespace Recoding.ClippyVSPackage
             if (this.IsVisible)
             {
                 _clippy.StartAnimation(ClippyAnimation.Idle1_1, true);
+
+                _balloon.Owner = this;
+                _balloon.Topmost = false;
             }
         }
 
@@ -357,6 +279,9 @@ namespace Recoding.ClippyVSPackage
         {
             //System.Diagnostics.Debug.WriteLine(String.Format("Parent {0} {1}", this.Owner.Top, this.Owner.Left));
             //System.Diagnostics.Debug.WriteLine(String.Format("Child {0} {1}", this.Top, this.Left));
+
+            if (_balloon.IsVisible)
+                _balloon.HideBalloon();
 
             double relativeTop = this.Top;
             double relativeLeft = this.Left;
@@ -368,14 +293,29 @@ namespace Recoding.ClippyVSPackage
 
             // System.Diagnostics.Debug.WriteLine($"relativeTop {relativeTop} relativeLeft {relativeLeft}");
 
-            try
-            {
-                storeRelativeSpritePosition(relativeTop, relativeLeft);
-            }
-            catch
-            {
+            // Restart the timer: the position is written when the movement stops
+            _storePositionTimer.Stop();
+            _storePositionTimer.Start();
+        }
 
-            }
+        /// <summary>
+        /// TEMP: to test the balloons
+        /// TODO: remove
+        /// </summary>
+        /// <param name="sender"></param>
+        /// <param name="e"></param>
+        protected void SpriteContainer_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            //if (balloon == null)
+            //    balloon = new Balloon();
+
+            //balloon.Owner = this;
+            //balloon.Topmost = false;
+
+            if (!_balloon.IsVisible)
+                _balloon.ShowBalloon("Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor", this, new BalloonButton("Close", BalloonCommands.DoClose));
+            else
+                _balloon.HideBalloon();
         }
 
         #endregion
@@ -427,17 +367,13 @@ namespace Recoding.ClippyVSPackage
         {
             try
             {
-                if (!_userSettingsStore.CollectionExists(Constants.SettingsCollectionPath))
-                {
-                    _userSettingsStore.CreateCollection(Constants.SettingsCollectionPath);
-                }
-
-                _userSettingsStore.SetString(Constants.SettingsCollectionPath, nameof(RelativeTop), relativeTop.ToString());
-                _userSettingsStore.SetString(Constants.SettingsCollectionPath, nameof(RelativeLeft), relativeLeft.ToString());
+                PositionOptions.Instance.RelativeTop = relativeTop;
+                PositionOptions.Instance.RelativeLeft = relativeLeft;
+                PositionOptions.Instance.Save();
             }
-            catch
+            catch (Exception ex)
             {
-
+                Debug.WriteLine("ClippyVS: could not store the position: " + ex.Message);
             }
         }
     }
