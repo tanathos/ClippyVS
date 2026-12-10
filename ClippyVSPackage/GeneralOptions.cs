@@ -1,6 +1,7 @@
 using Community.VisualStudio.Toolkit;
 using Microsoft.VisualStudio.Shell;
 using System.ComponentModel;
+using Recoding.ClippyVSPackage.Advice;
 using System.Runtime.InteropServices;
 
 namespace Recoding.ClippyVSPackage
@@ -25,6 +26,25 @@ namespace Recoding.ClippyVSPackage
         [Description("If true shows Clippy at the VS startup")]
         [DefaultValue(true)]
         public bool ShowAtStartup { get; set; } = true;
+
+        [Category("General")]
+        [DisplayName("How talkative Clippy is")]
+        [Description("Off: never gives advice. Quiet, Normal and Chatty: how often Clippy offers tips")]
+        [DefaultValue(Chattiness.Normal)]
+        public Chattiness Chattiness { get; set; } = Chattiness.Normal;
+    }
+
+    /// <summary>
+    /// What the user asked Clippy not to say again. Not shown in the options dialog.
+    /// </summary>
+    internal class AdviceOptions : BaseOptionModel<AdviceOptions>
+    {
+        [Browsable(false)]
+        public string DisabledTips { get; set; } = string.Empty;
+
+        public string[] GetDisabledTipIds() => DisabledTips.Split(new[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries);
+
+        public void SetDisabledTipIds(string[] ids) => DisabledTips = string.Join(";", ids);
     }
 
     /// <summary>

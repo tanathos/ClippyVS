@@ -1,0 +1,247 @@
+{
+  "tips": [
+    {
+      "id": "cs-judging",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Ah! C#! I'll just sit here and look at you. Judging."
+    },
+    {
+      "id": "cs-song",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "C-sharp! Are we going to write a song, so?"
+    },
+    {
+      "id": "cs-2002",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Did you know C# has been around since 2002? Feeling old, right?"
+    },
+    {
+      "id": "cs-oop",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Nothing better than some good old OOP in the morning."
+    },
+    {
+      "id": "cs-reflection",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Let's do some reflection!!!"
+    },
+    {
+      "id": "cs-types",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Don't forget to type all the things!"
+    },
+    {
+      "id": "cs-di",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Mhhhh, I see some dependency injection coming, am I right?"
+    },
+    {
+      "id": "cs-semicolons",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Just remember: semicolons are used to denote the end of a statement. I feel so useful."
+    },
+    {
+      "id": "cs-braces",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Just remember: curly brackets are used to group statements."
+    },
+    {
+      "id": "cs-equals",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Just remember: variables are assigned using an equals sign, but compared using two consecutive equals signs. TWO, don't forget."
+    },
+    {
+      "id": "cs-brackets",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Just remember: square brackets are used with arrays. I like arrays. And letters. Do you want to write a letter instead of doing this?"
+    },
+    {
+      "id": "cs-variance",
+      "event": "FileOpened",
+      "extensions": [
+        ".cs"
+      ],
+      "text": "Just remember: C# has explicit support for covariance and contravariance in generic types. Go on, write some of these... stuff."
+    },
+    {
+      "id": "xaml-pixels",
+      "event": "FileOpened",
+      "extensions": [
+        ".xaml"
+      ],
+      "text": "XAML! Remember, if the layout looks wrong, it is probably a Grid. It is always a Grid."
+    },
+    {
+      "id": "xaml-binding",
+      "event": "FileOpened",
+      "extensions": [
+        ".xaml"
+      ],
+      "text": "A binding that silently does nothing is the loneliest thing in {fileName}. Check the Output window."
+    },
+    {
+      "id": "json-comma",
+      "event": "FileOpened",
+      "extensions": [
+        ".json"
+      ],
+      "text": "JSON! Trailing commas are not allowed. I have seen things."
+    },
+    {
+      "id": "json-name",
+      "event": "FileOpened",
+      "extensions": [
+        ".json"
+      ],
+      "text": "Jason! My old friend."
+    },
+    {
+      "id": "md-readme",
+      "event": "FileOpened",
+      "extensions": [
+        ".md"
+      ],
+      "text": "Writing docs? That makes you a better developer than most. I'm just saying."
+    },
+    {
+      "id": "build-failed",
+      "event": "BuildFailed",
+      "when": {
+        "minErrors": 1
+      },
+      "text": "The build failed. That is {errorCount} thing(s) to fix. Don't panic. Okay, panic a little.",
+      "action": "ShowErrorList",
+      "actionText": "Show me"
+    },
+    {
+      "id": "build-failed-repeat",
+      "event": "BuildFailed",
+      "when": {
+        "minConsecutiveFailures": 3
+      },
+      "priority": 5,
+      "text": "{failedBuilds} failed builds in a row! Later errors are often caused by the first one: fix that one, then rebuild.",
+      "action": "ShowErrorList",
+      "actionText": "Show me"
+    },
+    {
+      "id": "build-cs1002",
+      "event": "BuildFailed",
+      "when": {
+        "minErrors": 1,
+        "anyErrorCode": [
+          "CS1002"
+        ]
+      },
+      "priority": 10,
+      "text": "{errorCode}: a semicolon is expected. I told you they mattered. I even said I felt useful.",
+      "action": "ShowErrorList",
+      "actionText": "Show me"
+    },
+    {
+      "id": "build-cs0246",
+      "event": "BuildFailed",
+      "when": {
+        "minErrors": 1,
+        "anyErrorCode": [
+          "CS0246"
+        ]
+      },
+      "priority": 10,
+      "text": "{errorCode}: a type or namespace could not be found. A missing using or package reference? Press Ctrl+. on the red squiggle and watch the magic happen.",
+      "action": "ShowErrorList",
+      "actionText": "Show me"
+    },
+    {
+      "id": "build-cs0103",
+      "event": "BuildFailed",
+      "when": {
+        "minErrors": 1,
+        "anyErrorCode": [
+          "CS0103"
+        ]
+      },
+      "priority": 10,
+      "text": "{errorCode}: that name does not exist in this context. A typo? A variable that went out of scope without telling you?",
+      "action": "ShowErrorList",
+      "actionText": "Show me"
+    },
+    {
+      "id": "build-cs8618",
+      "event": "BuildFailed",
+      "when": {
+        "minErrors": 1,
+        "anyErrorCode": [
+          "CS8618"
+        ]
+      },
+      "priority": 10,
+      "text": "{errorCode}: a non-nullable property is not initialized. Set it in the constructor, mark it required, or admit it can be null.",
+      "action": "ShowErrorList",
+      "actionText": "Show me"
+    },
+    {
+      "id": "build-fixed",
+      "event": "BuildSucceeded",
+      "when": {
+        "minPreviousFailures": 1
+      },
+      "priority": 5,
+      "text": "It builds! I knew you could do it. I was not worried. Much."
+    },
+    {
+      "id": "build-warnings",
+      "event": "BuildSucceeded",
+      "when": {
+        "minWarnings": 25
+      },
+      "priority": 3,
+      "text": "It builds, with {warningCount} warnings. They are not going to read themselves.",
+      "action": "ShowErrorList",
+      "actionText": "Show me"
+    },
+    {
+      "id": "debug-breakpoint",
+      "event": "DebuggerBreakpoint",
+      "text": "A breakpoint! So much classier than Console.WriteLine. F10 steps over, F11 steps into, Shift+F11 steps out."
+    },
+    {
+      "id": "debug-exception",
+      "event": "DebuggerException",
+      "text": "An exception. Read the message in the Exception Helper, and then the stack trace. The answer is usually in the message nobody reads."
+    }
+  ]
+}

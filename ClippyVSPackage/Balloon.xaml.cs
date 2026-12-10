@@ -44,6 +44,29 @@ namespace Recoding.ClippyVSPackage
             Point location = GetControlPosition(relativeTo);
             this.Left = location.X - (this.ActualWidth / 2) + (relativeTo.ActualWidth / 2);
             this.Top = location.Y - (this.ActualHeight);
+
+            KeepOnScreen(relativeTo);
+        }
+
+        /// <summary>
+        /// Clippy can sit at the edge of the screen: slide the balloon back into the work area of his monitor
+        /// </summary>
+        private void KeepOnScreen(Control relativeTo)
+        {
+            PresentationSource source = PresentationSource.FromVisual(relativeTo);
+            if (source == null)
+                return;
+
+            var clippyCenter = relativeTo.PointToScreen(new Point(relativeTo.ActualWidth / 2, relativeTo.ActualHeight / 2));
+            var workArea = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)clippyCenter.X, (int)clippyCenter.Y)).WorkingArea;
+
+            // The work area is in device pixels, the window position in device independent units
+            var transform = source.CompositionTarget.TransformFromDevice;
+            Point topLeft = transform.Transform(new Point(workArea.Left, workArea.Top));
+            Point bottomRight = transform.Transform(new Point(workArea.Right, workArea.Bottom));
+
+            this.Left = Math.Max(topLeft.X, Math.Min(this.Left, bottomRight.X - this.ActualWidth));
+            this.Top = Math.Max(topLeft.Y, Math.Min(this.Top, bottomRight.Y - this.ActualHeight));
         }
 
         public void HideBalloon()

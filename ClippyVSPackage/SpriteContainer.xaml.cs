@@ -1,6 +1,7 @@
 
 using Community.VisualStudio.Toolkit;
 using Microsoft.VisualStudio.Shell;
+using Recoding.ClippyVSPackage.Advice;
 using Recoding.ClippyVSPackage.Configurations;
 using System;
 using System.ComponentModel;
@@ -28,7 +29,8 @@ namespace Recoding.ClippyVSPackage
 
         private double RelativeTop { get; set; }
 
-        private Sentences _sentences;
+        private Advisor _advisor;
+        private IdeSignals _signals;
 
         /// <summary>
         /// Writes the position to the settings once Clippy stops moving, not on every pixel of a drag
@@ -138,7 +140,8 @@ namespace Recoding.ClippyVSPackage
                 _balloon = new Balloon();
             }
 
-            _sentences = new Sentences(_clippy, _balloon, this);
+            _advisor = new Advisor(_balloon, this);
+            _signals = new IdeSignals(_advisor);
         }
 
         /// <summary>
@@ -146,12 +149,12 @@ namespace Recoding.ClippyVSPackage
         /// </summary>
         private void RegisterToIdeEvents()
         {
-            VS.Events.DocumentEvents.Opened += path => Animate(ClippyAnimation.LookUp, false, () => _sentences.OnFileOpened(path));
+            VS.Events.DocumentEvents.Opened += path => Animate(ClippyAnimation.LookUp, false);
             VS.Events.DocumentEvents.Saved += _ => Animate(ClippyAnimation.Save);
             VS.Events.DocumentEvents.Closed += _ => Animate(ClippyAnimation.GestureDown);
 
             VS.Events.BuildEvents.SolutionBuildStarted += (s, e) => Animate(ClippyAnimation.Processing); // GetTechy
-            VS.Events.BuildEvents.SolutionBuildDone += _ => Animate(ClippyAnimation.Congratulate);
+            VS.Events.BuildEvents.SolutionBuildDone += succeeded => Animate(succeeded ? ClippyAnimation.Congratulate : ClippyAnimation.Alert);
 
             VS.Events.ProjectItemsEvents.AfterAddProjectItems += _ => Animate(ClippyAnimation.Congratulate);
             VS.Events.ProjectItemsEvents.AfterRemoveProjectItems += _ => Animate(ClippyAnimation.EmptyTrash);
