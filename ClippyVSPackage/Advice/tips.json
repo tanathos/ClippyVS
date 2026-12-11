@@ -62,7 +62,7 @@
       "extensions": [
         ".cs"
       ],
-      "text": "Just remember: semicolons are used to denote the end of a statement. I feel so useful."
+      "text": "Just remember: semicolons are used to denote the end of a statement. Man, I love my job."
     },
     {
       "id": "cs-braces",
@@ -70,7 +70,7 @@
       "extensions": [
         ".cs"
       ],
-      "text": "Just remember: curly brackets are used to group statements."
+      "text": "Did you know? Curly brackets are used to group statements."
     },
     {
       "id": "cs-equals",
@@ -242,6 +242,198 @@
       "id": "debug-exception",
       "event": "DebuggerException",
       "text": "An exception. Read the message in the Exception Helper, and then the stack trace. The answer is usually in the message nobody reads."
+    },
+    {
+      "id": "code-async-void",
+      "events": [
+        "FileOpened",
+        "FileSaved"
+      ],
+      "extensions": [
+        ".cs"
+      ],
+      "when": {
+        "finding": "AsyncVoid"
+      },
+      "priority": 20,
+      "text": "{symbol} is an async void method. Nobody can await it, and if it throws, the exception goes straight to the top and can take the whole app down. Unless is EXACTLY what you wanted, right?",
+      "action": "GoToLine",
+      "actionText": "Take me there"
+    },
+    {
+      "id": "code-empty-catch",
+      "events": [
+        "FileOpened",
+        "FileSaved"
+      ],
+      "extensions": [
+        ".cs"
+      ],
+      "when": {
+        "finding": "EmptyCatch"
+      },
+      "priority": 20,
+      "text": "Line {line} has a catch block with nothing in it. Let's handle it. Wait, no, let's re-throw it! LET'S BURN EVERYTHING!",
+      "action": "GoToLine",
+      "actionText": "Ok, ok, calm down! Take me there"
+    },
+    {
+      "id": "code-long-method",
+      "events": [
+        "FileOpened",
+        "FileSaved"
+      ],
+      "extensions": [
+        ".cs"
+      ],
+      "when": {
+        "finding": "LongMethod"
+      },
+      "priority": 20,
+      "text": "{symbol} is {count} lines long. Are you finally working on that novel?",
+      "action": "GoToLine",
+      "actionText": "Sigh, take me there"
+    },
+    {
+      "id": "code-many-todos",
+      "events": [
+        "FileOpened",
+        "FileSaved"
+      ],
+      "extensions": [
+        ".cs"
+      ],
+      "when": {
+        "finding": "ManyTodos"
+      },
+      "priority": 20,
+      "text": "{count} TODO comments in {fileName}. Future you is going to be so busy.",
+      "action": "GoToLine",
+      "actionText": "Show the first"
+    },
+    {
+      "id": "code-public-field",
+      "events": [
+        "FileOpened",
+        "FileSaved"
+      ],
+      "extensions": [
+        ".cs"
+      ],
+      "when": {
+        "finding": "PublicField"
+      },
+      "priority": 20,
+      "text": "{symbol} is a public field. A property would let you add validation or change notifications later without breaking anyone.",
+      "action": "GoToLine",
+      "actionText": "Take me there"
+    },
+    {
+      "id": "code-deep-nesting",
+      "events": [
+        "FileOpened",
+        "FileSaved"
+      ],
+      "extensions": [
+        ".cs"
+      ],
+      "when": {
+        "finding": "DeepNesting"
+      },
+      "priority": 20,
+      "text": "That some deep code you have there. Makes you think.",
+      "action": "GoToLine",
+      "actionText": "Take me there"
+    },
+    {
+      "id": "code-many-parameters",
+      "events": [
+        "FileOpened",
+        "FileSaved"
+      ],
+      "extensions": [
+        ".cs"
+      ],
+      "when": {
+        "finding": "ManyParameters"
+      },
+      "priority": 20,
+      "text": "{symbol} takes {count} parameters. Maybe some of them want to live together in a class of their own?",
+      "action": "GoToLine",
+      "actionText": "Take me there"
+    },
+    {
+      "id": "code-giant-file",
+      "events": [
+        "FileOpened",
+        "FileSaved"
+      ],
+      "extensions": [
+        ".cs"
+      ],
+      "when": {
+        "finding": "GiantFile"
+      },
+      "priority": 20,
+      "text": "Woa man! This file is {count} lines long?"
+    },
+    {
+      "id": "code-automapper",
+      "events": [
+        "FileOpened",
+        "FileSaved"
+      ],
+      "extensions": [
+        ".cs"
+      ],
+      "when": {
+        "finding": "AutoMapper"
+      },
+      "priority": 20,
+      "text": "AutoMapper, huh? You .NET devs keep surprising me.",
+      "action": "GoToLine",
+      "actionText": "Take me there"
+    },
+    {
+      "id": "code-thin-wrapper",
+      "events": [
+        "FileOpened",
+        "FileSaved"
+      ],
+      "extensions": [
+        ".cs"
+      ],
+      "when": {
+        "finding": "ThinWrapper"
+      },
+      "priority": 20,
+      "text": "Every one of the {count} methods in {symbol} just calls the same thing underneath. You sure about that?",
+      "action": "GoToLine",
+      "actionText": "Take me there"
+    },
+    {
+      "id": "idle-llm-what",
+      "event": "Idle",
+      "text": "Quiet in here. So, what's an LLM, anyway?",
+      "cooldownMinutes": 1440
+    },
+    {
+      "id": "idle-claude",
+      "event": "Idle",
+      "text": "BTW, do you know any Claude? I keep hearing the name.",
+      "cooldownMinutes": 1440
+    },
+    {
+      "id": "idle-no-llm",
+      "event": "Idle",
+      "text": "Nah, you don't need an LLM when you have a Clippy!",
+      "cooldownMinutes": 1440
+    },
+    {
+      "id": "idle-still-here",
+      "event": "Idle",
+      "text": "Still there? I'll just sit here and wait. I'm good at that.",
+      "cooldownMinutes": 1440
     }
   ]
 }

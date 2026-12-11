@@ -13,6 +13,8 @@ namespace Recoding.ClippyVSPackage.Advice
     {
         private readonly Advisor _advisor;
         private readonly BuildTracker _builds = new BuildTracker();
+        private readonly CodeAnalyzer _code = new CodeAnalyzer();
+        private readonly IdleWatcher _idle = new IdleWatcher();
 
         // Kept in a field: COM event sources are collected, and the subscription with them
         private readonly EnvDTE.DebuggerEvents _debuggerEvents;
@@ -21,8 +23,8 @@ namespace Recoding.ClippyVSPackage.Advice
         {
             _advisor = advisor;
 
-            VS.Events.DocumentEvents.Opened += path => Raise(() => new AdviceContext(AdviceEvent.FileOpened, path));
-            VS.Events.DocumentEvents.Saved += path => Raise(() => new AdviceContext(AdviceEvent.FileSaved, path));
+            VS.Events.DocumentEvents.Opened += path => RaiseLater(() => CreateFileContextAsync(AdviceEvent.FileOpened, path));
+            VS.Events.DocumentEvents.Saved += path => RaiseLater(() => CreateFileContextAsync(AdviceEvent.FileSaved, path));
 
             VS.Events.BuildEvents.SolutionBuildDone += succeeded => RaiseLater(() => OnBuildDoneAsync(succeeded));
 
@@ -30,6 +32,19 @@ namespace Recoding.ClippyVSPackage.Advice
             ThreadHelper.ThrowIfNotOnUIThread();
             _debuggerEvents = ((DTE)Package.GetGlobalService(typeof(DTE))).Events.DebuggerEvents;
             _debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
+
+            _idle.Idle += () => Raise(() => new AdviceContext(AdviceEvent.Idle));
+            _idle.Start();
+        }
+
+        private async Task<AdviceContext> CreateFileContextAsync(AdviceEvent adviceEvent, string path)
+        {
+            var context = new AdviceContext(adviceEvent, path);
+
+            if (context.Extension == ".cs")
+                context.Findings = await _code.AnalyzeAsync(path);
+
+            return context;
         }
 
         private async Task<AdviceContext> OnBuildDoneAsync(bool succeeded)

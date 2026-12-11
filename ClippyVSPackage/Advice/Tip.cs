@@ -1,120 +1,10 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using System;
-using System.IO;
 using System.Linq;
 
 namespace Recoding.ClippyVSPackage.Advice
 {
-    /// <summary>
-    /// What just happened in the IDE
-    /// </summary>
-    internal enum AdviceEvent
-    {
-        FileOpened,
-        FileSaved,
-        BuildSucceeded,
-        BuildFailed,
-        DebuggerBreakpoint,
-        DebuggerException
-    }
-
-    /// <summary>
-    /// How much Clippy is allowed to talk
-    /// </summary>
-    internal enum Chattiness
-    {
-        Off,
-        Quiet,
-        Normal,
-        Chatty
-    }
-
-    /// <summary>
-    /// What the "Show me" button of a tip does
-    /// </summary>
-    internal enum TipAction
-    {
-        None,
-        ShowErrorList
-    }
-
-    /// <summary>
-    /// The situation a tip is chosen for
-    /// </summary>
-    internal sealed class AdviceContext
-    {
-        public AdviceContext(AdviceEvent @event, string documentPath = null)
-        {
-            Event = @event;
-            DocumentPath = documentPath;
-        }
-
-        public AdviceEvent Event { get; }
-
-        public string DocumentPath { get; }
-
-        public string Extension => string.IsNullOrEmpty(DocumentPath) ? string.Empty : Path.GetExtension(DocumentPath).ToLowerInvariant();
-
-        public string FileName => string.IsNullOrEmpty(DocumentPath) ? string.Empty : Path.GetFileName(DocumentPath);
-
-        /// <summary>
-        /// The Error List after a build
-        /// </summary>
-        public DiagnosticSummary Diagnostics { get; set; } = DiagnosticSummary.Empty;
-
-        /// <summary>
-        /// Failed builds in a row, this one included (0 after a successful build)
-        /// </summary>
-        public int ConsecutiveBuildFailures { get; set; }
-
-        /// <summary>
-        /// For a successful build: how many builds had failed in a row before it
-        /// </summary>
-        public int PreviousBuildFailures { get; set; }
-    }
-
-    /// <summary>
-    /// Extra requirements of a tip, beyond the event and the file type. All the ones that are set must hold.
-    /// </summary>
-    internal sealed class TipCondition
-    {
-        [JsonProperty("minErrors")]
-        public int MinErrors { get; set; }
-
-        [JsonProperty("minWarnings")]
-        public int MinWarnings { get; set; }
-
-        [JsonProperty("minConsecutiveFailures")]
-        public int MinConsecutiveFailures { get; set; }
-
-        [JsonProperty("minPreviousFailures")]
-        public int MinPreviousFailures { get; set; }
-
-        /// <summary>
-        /// At least one of these diagnostic codes (CS1002...) is in the Error List
-        /// </summary>
-        [JsonProperty("anyErrorCode")]
-        public string[] AnyErrorCode { get; set; } = new string[0];
-
-        public bool IsMet(AdviceContext context)
-        {
-            return context.Diagnostics.Errors >= MinErrors
-                && context.Diagnostics.Warnings >= MinWarnings
-                && context.ConsecutiveBuildFailures >= MinConsecutiveFailures
-                && context.PreviousBuildFailures >= MinPreviousFailures
-                && (AnyErrorCode == null || AnyErrorCode.Length == 0 || MatchedCode(context) != null);
-        }
-
-        /// <summary>
-        /// The first of the wanted codes that is in the Error List
-        /// </summary>
-        public string MatchedCode(AdviceContext context)
-        {
-            return AnyErrorCode?.FirstOrDefault(code => context.Diagnostics.Codes.ContainsKey(code));
-        }
-    }
-
     /// <summary>
     /// A piece of advice, as written in tips.json
     /// </summary>
@@ -126,8 +16,14 @@ namespace Recoding.ClippyVSPackage.Advice
         [JsonProperty("id")]
         public string Id { get; set; }
 
+        /// <summary>
+        /// The event the tip is for. A tip that fits several uses "events" instead (or as well).
+        /// </summary>
         [JsonProperty("event"), JsonConverter(typeof(StringEnumConverter))]
-        public AdviceEvent Event { get; set; }
+        public AdviceEvent? Event { get; set; }
+
+        [JsonProperty("events", ItemConverterType = typeof(StringEnumConverter))]
+        public AdviceEvent[] Events { get; set; } = new AdviceEvent[0];
 
         /// <summary>
         /// File extensions (with the dot) the tip applies to. Empty means any file.
@@ -149,7 +45,7 @@ namespace Recoding.ClippyVSPackage.Advice
         public int Priority { get; set; }
 
         /// <summary>
-        /// The message. Placeholders: {fileName}, {errorCount}, {warningCount}, {failedBuilds}, {errorCode}.
+        /// The message. Placeholders: {fileName}, {errorCount}, {warningCount}, {failedBuilds}, {errorCode}, and for code findings {symbol}, {line}, {count}.
         /// </summary>
         [JsonProperty("text")]
         public string Text { get; set; }
@@ -177,7 +73,8 @@ namespace Recoding.ClippyVSPackage.Advice
 
         public bool AppliesTo(AdviceContext context)
         {
-            if (context.Event != Event)
+            bool eventMatches = context.Event == Event || (Events != null && Events.Contains(context.Event));
+            if (!eventMatches)
                 return false;
 
             bool extensionMatches = Extensions == null
@@ -187,6 +84,11 @@ namespace Recoding.ClippyVSPackage.Advice
             return extensionMatches && (When == null || When.IsMet(context));
         }
 
+        /// <summary>
+        /// The finding this tip is about
+        /// </summary>
+        public CodeFinding Finding(AdviceContext context) => context.FindingById(When?.Finding);
+
         public string Render(AdviceContext context)
         {
             return Text
@@ -194,7 +96,10 @@ namespace Recoding.ClippyVSPackage.Advice
                 .Replace("{errorCount}", context.Diagnostics.Errors.ToString())
                 .Replace("{warningCount}", context.Diagnostics.Warnings.ToString())
                 .Replace("{failedBuilds}", context.ConsecutiveBuildFailures.ToString())
-                .Replace("{errorCode}", When?.MatchedCode(context) ?? string.Empty);
+                .Replace("{errorCode}", When?.MatchedCode(context) ?? string.Empty)
+                .Replace("{symbol}", Finding(context)?.Symbol ?? string.Empty)
+                .Replace("{line}", Finding(context)?.Line.ToString() ?? string.Empty)
+                .Replace("{count}", Finding(context)?.Count.ToString() ?? string.Empty);
         }
     }
 }

@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests for the parts of the advice engine that don't depend on Visual Studio.
+    The sources are compiled into this project (rather than referencing the VSIX project),
+    so the tests run with a plain "dotnet test".
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Recoding.ClippyVSPackage.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\ClippyVSPackage\Advice\AdviceEvent.cs" Link="Advice\AdviceEvent.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\Chattiness.cs" Link="Advice\Chattiness.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\TipAction.cs" Link="Advice\TipAction.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\AdviceContext.cs" Link="Advice\AdviceContext.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\TipCondition.cs" Link="Advice\TipCondition.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\Tip.cs" Link="Advice\Tip.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\TipCatalog.cs" Link="Advice\TipCatalog.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\AdviceScheduler.cs" Link="Advice\AdviceScheduler.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\DiagnosticSummary.cs" Link="Advice\DiagnosticSummary.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\BuildTracker.cs" Link="Advice\BuildTracker.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\CodeFinding.cs" Link="Advice\CodeFinding.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\CodeFindings.cs" Link="Advice\CodeFindings.cs" />
+    <Compile Include="..\ClippyVSPackage\Advice\CSharpInspector.cs" Link="Advice\CSharpInspector.cs" />
+
+    <!-- The real tips, so the tests also validate the data that ships -->
+    <None Include="..\ClippyVSPackage\Advice\tips.json" Link="tips.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.0.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+</Project>

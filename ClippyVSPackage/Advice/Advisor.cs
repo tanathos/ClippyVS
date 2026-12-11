@@ -1,5 +1,7 @@
 using Microsoft.VisualStudio.Shell;
 using Community.VisualStudio.Toolkit;
+using Microsoft.VisualStudio.Text;
+using Microsoft.VisualStudio.Text.Editor;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -43,8 +45,8 @@ namespace Recoding.ClippyVSPackage.Advice
 
             var buttons = new List<BalloonButton>();
 
-            if (tip.Action == TipAction.ShowErrorList)
-                buttons.Add(new BalloonButton(tip.ActionText, () => RunAction(tip)));
+            if (tip.Action != TipAction.None)
+                buttons.Add(new BalloonButton(tip.ActionText, () => RunAction(tip, context)));
 
             buttons.Add(new BalloonButton("Not now", _balloon.HideBalloon));
             buttons.Add(new BalloonButton("Don't show this tip again", () => DisableTip(tip)));
@@ -52,12 +54,40 @@ namespace Recoding.ClippyVSPackage.Advice
             _balloon.ShowBalloon(tip.Render(context), _anchor, buttons.ToArray());
         }
 
-        private void RunAction(Tip tip)
+        private void RunAction(Tip tip, AdviceContext context)
         {
             _balloon.HideBalloon();
 
-            if (tip.Action == TipAction.ShowErrorList)
-                VS.Commands.ExecuteAsync("View.ErrorList").FireAndForget();
+            switch (tip.Action)
+            {
+                case TipAction.ShowErrorList:
+                    VS.Commands.ExecuteAsync("View.ErrorList").FireAndForget();
+                    break;
+
+                case TipAction.GoToLine:
+                    CodeFinding finding = tip.Finding(context);
+                    if (finding != null)
+                        GoToLineAsync(context.DocumentPath, finding.Line).FireAndForget();
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Opens the file (if it is not already) and puts the caret on the line, in the middle of the editor
+        /// </summary>
+        private static async System.Threading.Tasks.Task GoToLineAsync(string path, int lineNumber)
+        {
+            DocumentView view = await VS.Documents.OpenAsync(path);
+            IWpfTextView textView = view?.TextView;
+            if (textView == null)
+                return;
+
+            ITextSnapshot snapshot = textView.TextSnapshot;
+            int index = Math.Max(0, Math.Min(lineNumber - 1, snapshot.LineCount - 1));
+            ITextSnapshotLine line = snapshot.GetLineFromLineNumber(index);
+
+            textView.Caret.MoveTo(line.Start);
+            textView.ViewScroller.EnsureSpanVisible(new SnapshotSpan(line.Start, line.Length), EnsureSpanVisibleOptions.AlwaysCenter);
         }
 
         private void DisableTip(Tip tip)

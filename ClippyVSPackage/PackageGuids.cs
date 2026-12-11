@@ -14,9 +14,4 @@ namespace Recoding.ClippyVSPackage
         public static readonly Guid ClippyVSPackage = new Guid(ClippyVSPackageString);
         public static readonly Guid ClippyVSCmdSet = new Guid(ClippyVSCmdSetString);
     }
-
-    internal sealed partial class PackageIds
-    {
-        public const int ShowClippy = 0x0100;
-    }
 }
